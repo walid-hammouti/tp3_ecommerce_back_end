@@ -1,0 +1,106 @@
+{
+  "info": {
+    "name": "WAMD E-Commerce API - Google OAuth/OIDC",
+    "description": "Use this collection to obtain a Google OIDC token in Postman and send the Google ID token to the protected E-Commerce API routes. Do not export or share a collection after inserting your Google client secret.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "googleClientId", "value": "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com", "description": "Set this to the Client ID from your own Google Cloud OAuth client." },
+    { "key": "googleClientSecret", "value": "", "description": "Paste the current secret for the configured Google client in Postman only. Never commit or share it." },
+    { "key": "googleAuthUrl", "value": "https://accounts.google.com/o/oauth2/v2/auth" },
+    { "key": "googleTokenUrl", "value": "https://oauth2.googleapis.com/token" },
+    { "key": "googleRedirectUri", "value": "https://oauth.pstmn.io/v1/callback" },
+    { "key": "googleIdToken", "value": "" },
+    { "key": "productId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Google OAuth / OIDC setup",
+      "description": "Open the Authorization tab for the request below. Select OAuth 2.0, click Get New Access Token, and use: Grant Type = Authorization Code (With PKCE); Auth URL = {{googleAuthUrl}}; Access Token URL = {{googleTokenUrl}}; Client ID = {{googleClientId}}; Client Secret = your newly rotated secret (enter it locally only); Callback URL = {{googleRedirectUri}}; Scope = openid email profile. After Google login, copy the returned ID token into the googleIdToken collection variable. Do not use Google's access token here: this API verifies the signed ID token.",
+      "item": [
+        {
+          "name": "Get Google OIDC token (configure Authorization tab)",
+          "request": {
+            "auth": {
+              "type": "oauth2",
+              "oauth2": [
+                { "key": "addTokenTo", "value": "header", "type": "string" },
+                { "key": "tokenType", "value": "Bearer", "type": "string" },
+                { "key": "authUrl", "value": "{{googleAuthUrl}}", "type": "string" },
+                { "key": "accessTokenUrl", "value": "{{googleTokenUrl}}", "type": "string" },
+                { "key": "clientId", "value": "{{googleClientId}}", "type": "string" },
+                { "key": "clientSecret", "value": "{{googleClientSecret}}", "type": "string" },
+                { "key": "redirect_uri", "value": "{{googleRedirectUri}}", "type": "string" },
+                { "key": "scope", "value": "openid email profile", "type": "string" },
+                { "key": "grant_type", "value": "authorization_code", "type": "string" },
+                { "key": "code_challenge_method", "value": "S256", "type": "string" },
+                { "key": "client_authentication", "value": "body", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "https://www.googleapis.com/oauth2/v3/userinfo",
+            "description": "This request opens Google OAuth setup in Postman. The userinfo call itself uses an access token; the E-Commerce API test below requires the ID token from the OAuth result."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Verify Google ID token against API",
+      "item": [
+        {
+          "name": "Create product with Google ID token",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{googleIdToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Google OAuth Test Product\",\n  \"description\": \"Created with a Google OIDC ID token\",\n  \"price\": 19.99,\n  \"category\": \"Test\",\n  \"imageUrl\": \"https://example.com/google-oauth-test.jpg\",\n  \"stock\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/products",
+            "description": "Expected response: 201 Created when googleIdToken is a valid Google ID token for googleClientId."
+          }
+        },
+        {
+          "name": "Update product with Google ID token",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{googleIdToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Google OAuth Test Product Updated\",\n  \"description\": \"Updated with a Google OIDC ID token\",\n  \"price\": 24.99,\n  \"category\": \"Test\",\n  \"imageUrl\": \"https://example.com/google-oauth-test.jpg\",\n  \"stock\": 4\n}"
+            },
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          }
+        },
+        {
+          "name": "Delete product with Google ID token",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{googleIdToken}}" }],
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          }
+        },
+        {
+          "name": "Invalid Google token (expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer invalid-google-token" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/products"
+          }
+        }
+      ]
+    }
+  ]
+}

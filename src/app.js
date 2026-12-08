@@ -1,0 +1,21 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const authRoutes = require('./routes/auth.routes');
+const productRoutes = require('./routes/product.routes');
+const { apiLimiter } = require('./middleware/rateLimiters');
+const notFound = require('./middleware/notFound');
+const errorHandler = require('./middleware/errorHandler');
+
+const app = express();
+if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000').split(',').map((origin) => origin.trim()).filter(Boolean);
+app.use(helmet());
+app.use(cors({ origin: allowedOrigins, methods: ['GET', 'POST', 'PUT', 'DELETE'], allowedHeaders: ['Authorization', 'Content-Type'] }));
+app.use(express.json({ limit: '10kb' }));
+app.use('/api', apiLimiter);
+app.use('/api/auth', authRoutes);
+app.use('/api/products', productRoutes);
+app.use(notFound);
+app.use(errorHandler);
+module.exports = app;
